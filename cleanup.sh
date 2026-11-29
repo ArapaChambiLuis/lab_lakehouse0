@@ -54,7 +54,13 @@ EOF
 
 verificar_requisitos
 
-if existe_stack; then
+if existe_stack && stack_roto; then
+  HAY_STACK="roto"
+  ESTADO_STACK=$(estado_stack)
+  nombres_por_convencion
+  amarillo "El stack $STACK quedo en estado $ESTADO_STACK."
+  echo "   Borro por nomenclatura lo que haya quedado y despues el stack."
+elif existe_stack; then
   HAY_STACK="si"
   cargar_salidas
 else
@@ -145,6 +151,7 @@ if [ "$HAY_STACK" = "si" ]; then
   echo "   stack $STACK eliminado"
 else
   paso "5/5 Borrando los recursos huerfanos (sin stack que los elimine)"
+  # Si hay un stack a medias, se borra al final de este paso
   if [ -n "$RAW_BUCKET" ] && existe_bucket "$RAW_BUCKET"; then
     aws s3api delete-bucket --region "$REGION" --bucket "$RAW_BUCKET" \
       && echo "   borrado el bucket $RAW_BUCKET"
@@ -184,6 +191,11 @@ else
   if aws budgets describe-budget --account-id "$ACCOUNT_ID" --budget-name "$BUDGET" >/dev/null 2>&1; then
     aws budgets delete-budget --account-id "$ACCOUNT_ID" --budget-name "$BUDGET" \
       && echo "   borrado el presupuesto $BUDGET"
+  fi
+  if [ "$HAY_STACK" = "roto" ]; then
+    aws cloudformation delete-stack --region "$REGION" --stack-name "$STACK"
+    aws cloudformation wait stack-delete-complete --region "$REGION" --stack-name "$STACK"
+    echo "   borrado el stack $STACK (estaba en $ESTADO_STACK)"
   fi
 fi
 

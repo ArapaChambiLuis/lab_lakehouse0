@@ -263,10 +263,14 @@ mostrar_estado() {
     script)  echo "   Origen: CloudFormation (stack $STACK)" ;;
     consola) echo "   Origen: creado a mano en la consola (sin stack)" ;;
     ninguno) echo "   Origen: todavia no hay nada creado" ;;
+    roto)    echo "   Origen: el stack $STACK quedo en estado $ESTADO_STACK (no se puede actualizar)" ;;
   esac
   echo
 
-  if [ "$MODO" = "ninguno" ]; then
+  if [ "$MODO" = "roto" ]; then
+    printf '   Lab 0 · Infraestructura  '; marca false; echo
+    siguiente="./lab.sh 0 --reiniciar   (o ./deploy.sh --reiniciar)"
+  elif [ "$MODO" = "ninguno" ]; then
     printf '   Lab 0 · Infraestructura  '; marca false; echo
     siguiente="./lab.sh 0   (o el manual por consola, pasos 1 a 6)"
   else

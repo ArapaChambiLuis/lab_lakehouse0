@@ -41,6 +41,29 @@ existe_stack() {
   aws cloudformation describe-stacks --region "$REGION" --stack-name "$STACK" >/dev/null 2>&1
 }
 
+estado_stack() {
+  aws cloudformation describe-stacks --region "$REGION" --stack-name "$STACK" \
+    --query 'Stacks[0].StackStatus' --output text 2>/dev/null || true
+}
+
+# Un stack que quedo a medias (por ejemplo, el despliegue choco con un bucket de
+# un intento anterior) existe, pero CloudFormation ya no puede actualizarlo.
+stack_roto() {
+  case "$(estado_stack)" in
+    ROLLBACK_COMPLETE|ROLLBACK_FAILED|CREATE_FAILED|DELETE_FAILED|REVIEW_IN_PROGRESS|UPDATE_ROLLBACK_FAILED) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+# aviso_stack_roto <comando para reiniciar>
+aviso_stack_roto() {
+  rojo "El stack $STACK quedo en estado ${ESTADO_STACK:-$(estado_stack)}: CloudFormation ya no puede actualizarlo."
+  echo "  Suele pasar cuando un despliegue anterior choco con recursos que ya existian"
+  echo "  (por ejemplo, el bucket de un intento previo que quedo huerfano)."
+  echo "  Solucion:  $1 --reiniciar"
+  echo "  Borra el stack y lo que quedo suelto con los nombres del estandar, y despliega de nuevo."
+}
+
 existe_bucket() {
   aws s3api head-bucket --region "$REGION" --bucket "$1" >/dev/null 2>&1
 }
@@ -68,6 +91,8 @@ nombres_por_convencion() {
 
 # resolver_recursos -> deja MODO en:
 #   script   la infraestructura la creo CloudFormation (./lab.sh 0 o ./deploy.sh)
+#   roto     hay stack, pero quedo en un estado que no se puede actualizar
+#            (ROLLBACK_COMPLETE, DELETE_FAILED...): se arregla con --reiniciar
 #   consola  no hay stack, pero hay recursos con los nombres del estandar:
 #            los creaste a mano siguiendo labs/manual-consola
 #   ninguno  todavia no hay nada
@@ -75,8 +100,14 @@ nombres_por_convencion() {
 # shellcheck disable=SC2034  # MODO se usa en lab.sh, deploy.sh y cleanup.sh
 resolver_recursos() {
   if existe_stack; then
-    MODO="script"
-    cargar_salidas
+    if stack_roto; then
+      MODO="roto"
+      ESTADO_STACK=$(estado_stack)
+      nombres_por_convencion
+    else
+      MODO="script"
+      cargar_salidas
+    fi
   else
     nombres_por_convencion
     if existe_bucket "$RAW_BUCKET" || [ -n "$TABLE_BUCKET_ARN" ]; then
