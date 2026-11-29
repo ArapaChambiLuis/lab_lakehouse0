@@ -7,18 +7,20 @@
 #
 #  Opciones:
 #     --hasta <etapa>   infra | bronze | silver | gold | lab4 (por defecto: lab4 = todo)
-#                       Rescate: si te atrasaste, ./deploy.sh --hasta silver te deja
+#                       Para ponerte al dia: ./deploy.sh --hasta silver te deja
 #                       listo para empezar el Lab 3.
 #     --region <r>      Region AWS (por defecto: us-east-1)
 #     --proyecto <p>    Codigo del proyecto (por defecto: lkh)
 #     --entorno <e>     Entorno: lab, dev, qa, prd (por defecto: lab)
 #     --owner <o>       Tag Owner (por defecto: tu usuario de AWS)
 #     --email <e>       Crea una alerta de presupuesto de 5 USD a ese correo
+#                       (si ya la creaste antes, se mantiene aunque no lo repitas)
 #     --reiniciar       Si creaste recursos a mano en la consola, los borra y
 #                       despliega todo por script desde cero
 #
 #  Si ya creaste la infraestructura a mano (labs/manual-consola), deploy.sh la
-#  usa tal cual y solo corre los labs que falten: no lanza CloudFormation.
+#  usa tal cual (no lanza CloudFormation) y corre los labs hasta --hasta.
+#  Deja lo mismo que ./lab.sh 0 a 4 uno por uno.
 #
 #  Para ir lab por lab en el workshop usa ./lab.sh <0-4>
 # ------------------------------------------------------------------
@@ -45,7 +47,7 @@ while [ $# -gt 0 ]; do
     --owner)   OWNER="$2"; shift 2 ;;
     --email)   EMAIL="$2"; shift 2 ;;
     --reiniciar) REINICIAR="si"; shift ;;
-    -h|--help) sed -n '2,27p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,25p' "$0"; exit 0 ;;
     *) morir "Opcion desconocida: $1 (usa --help)" ;;
   esac
 done
@@ -64,7 +66,7 @@ verde "   Cuenta $ACCOUNT_ID | region $REGION | nombres: ${BASE}-* | hasta: $HAS
 resolver_recursos
 if [ "$MODO" = "consola" ] && [ "$REINICIAR" != "si" ]; then
   paso "Lab 0 · Uso la infraestructura que creaste en la consola (${BASE}-*)"
-  revisar_infra_consola "$(( NIVEL < 1 ? 1 : NIVEL ))" || {
+  revisar_infra_consola "$(( NIVEL < 1 ? 4 : NIVEL ))" || {
     echo "  O desde cero por script:  ./deploy.sh --reiniciar --hasta $HASTA"
     exit 1
   }

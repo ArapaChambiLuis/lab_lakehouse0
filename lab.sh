@@ -12,7 +12,8 @@
 #  Funciona igual si creaste la infraestructura por script (./lab.sh 0) o a
 #  mano en la consola (labs/manual-consola): en ese caso usa tus recursos.
 #
-#  Opciones: --region <r>  --proyecto <p>  --entorno <e>  --owner <o>  --email <e> (solo lab 0)
+#  Opciones: --region <r>  --proyecto <p>  --entorno <e>  --owner <o>  --email <e> (solo lab 0;
+#            si ya la creaste antes, la alerta se mantiene aunque no lo repitas)
 #            --reiniciar (solo lab 0: borra lo creado a mano y despliega por script)
 #  Si te falta un lab anterior, el script te dice como ponerte al dia.
 # ------------------------------------------------------------------
@@ -38,12 +39,12 @@ while [ $# -gt 0 ]; do
     --owner)   OWNER="$2"; shift 2 ;;
     --email)   EMAIL="$2"; shift 2 ;;
     --reiniciar) REINICIAR="si"; shift ;;
-    -h|--help) sed -n '2,18p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,19p' "$0"; exit 0 ;;
     [0-4]|estado) LAB="$1"; shift ;;
     *) morir "Argumento no valido: $1  (usa: ./lab.sh <0-4|estado>)" ;;
   esac
 done
-[ -n "$LAB" ] || { sed -n '2,18p' "$0"; exit 1; }
+[ -n "$LAB" ] || { sed -n '2,19p' "$0"; exit 1; }
 
 verificar_requisitos
 resolver_recursos
@@ -89,9 +90,17 @@ case "$MODO" in
     verde "   Uso la infraestructura que creaste en la consola (${BASE}-*)"
     revisar_infra_consola "$LAB" || exit 1 ;;
 esac
-if [ "$LAB" -ge 2 ]; then existe_bronze || faltante 1 bronze; fi
+if [ "$LAB" -ge 2 ]; then { existe_bronze && existe_bronze_athena; } || faltante 1 bronze; fi
 if [ "$LAB" -ge 3 ]; then existe_tabla silver siniestros || faltante 2 silver; fi
 if [ "$LAB" -ge 4 ]; then existe_tabla gold agg_siniestralidad_producto_anual || faltante 3 gold; fi
+
+if [ "$LAB" = "4" ] && lab4_hecho; then
+  amarillo "El Lab 4 ya esta hecho: SIN-00042 ya fue corregido."
+  echo "  Si lo repites ahora, el 'antes' del time travel ya mostraria el dato corregido."
+  echo "  - Para ver la historia:      SELECT * FROM \"siniestros\$history\";  (catalogo $CATALOGO_TABLES, base silver)"
+  echo "  - Para repetirlo desde cero: ./lab.sh 2 && ./lab.sh 4   (Silver se recrea; Gold no cambia)"
+  exit 0
+fi
 
 case "$LAB" in
   1) etapa_bronze ;;
