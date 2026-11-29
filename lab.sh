@@ -14,7 +14,8 @@
 #
 #  Opciones: --region <r>  --proyecto <p>  --entorno <e>  --owner <o>  --email <e> (solo lab 0;
 #            si ya la creaste antes, la alerta se mantiene aunque no lo repitas)
-#            --reiniciar (solo lab 0: borra lo creado a mano y despliega por script)
+#            --reiniciar (solo lab 0: borra lo creado a mano o lo que quedo de un
+#            intento fallido, y despliega por script)
 #  Si te falta un lab anterior, el script te dice como ponerte al dia.
 # ------------------------------------------------------------------
 set -euo pipefail
@@ -64,6 +65,14 @@ faltante() {  # faltante <lab-que-falta> <etapa-para-deploy>
 
 # ---------------- Lab 0 ----------------
 if [ "$LAB" = "0" ]; then
+  if [ "$MODO" = "roto" ] && [ "$REINICIAR" != "si" ]; then
+    aviso_stack_roto "./lab.sh 0"
+    exit 1
+  fi
+  if [ "$MODO" = "roto" ]; then
+    paso "Reiniciando: borro el stack a medias y lo que quedo suelto"
+    "$RAIZ/cleanup.sh" --si --region "$REGION" --proyecto "$PROYECTO" --entorno "$ENTORNO"
+  fi
   if [ "$MODO" = "consola" ]; then
     if [ "$REINICIAR" != "si" ]; then
       amarillo "Ya tienes recursos creados a mano en la consola (no hay stack $STACK)."
@@ -86,6 +95,7 @@ fi
 # ---------------- Labs 1 a 4 ----------------
 case "$MODO" in
   ninguno) faltante 0 infra ;;
+  roto) aviso_stack_roto "./lab.sh 0"; exit 1 ;;
   consola)
     verde "   Uso la infraestructura que creaste en la consola (${BASE}-*)"
     revisar_infra_consola "$LAB" || exit 1 ;;

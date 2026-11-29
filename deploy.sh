@@ -15,8 +15,9 @@
 #     --owner <o>       Tag Owner (por defecto: tu usuario de AWS)
 #     --email <e>       Crea una alerta de presupuesto de 5 USD a ese correo
 #                       (si ya la creaste antes, se mantiene aunque no lo repitas)
-#     --reiniciar       Si creaste recursos a mano en la consola, los borra y
-#                       despliega todo por script desde cero
+#     --reiniciar       Borra lo que haya quedado de intentos anteriores (recursos
+#                       creados a mano, buckets huerfanos o un stack en
+#                       ROLLBACK_COMPLETE / DELETE_FAILED) y despliega desde cero
 #
 #  Si ya creaste la infraestructura a mano (labs/manual-consola), deploy.sh la
 #  usa tal cual (no lanza CloudFormation) y corre los labs hasta --hasta.
@@ -64,6 +65,10 @@ verificar_requisitos
 verde "   Cuenta $ACCOUNT_ID | region $REGION | nombres: ${BASE}-* | hasta: $HASTA"
 
 resolver_recursos
+if [ "$MODO" = "roto" ] && [ "$REINICIAR" != "si" ]; then
+  aviso_stack_roto "./deploy.sh"
+  exit 1
+fi
 if [ "$MODO" = "consola" ] && [ "$REINICIAR" != "si" ]; then
   paso "Lab 0 · Uso la infraestructura que creaste en la consola (${BASE}-*)"
   revisar_infra_consola "$(( NIVEL < 1 ? 4 : NIVEL ))" || {
@@ -71,8 +76,8 @@ if [ "$MODO" = "consola" ] && [ "$REINICIAR" != "si" ]; then
     exit 1
   }
 else
-  if [ "$MODO" = "consola" ]; then
-    paso "Reiniciando: borro lo creado a mano para desplegar por script"
+  if [ "$MODO" = "consola" ] || [ "$MODO" = "roto" ]; then
+    paso "Reiniciando: borro el stack a medias y lo que quedo suelto, y despliego por script"
     "$RAIZ/cleanup.sh" --si --region "$REGION" --proyecto "$PROYECTO" --entorno "$ENTORNO"
   fi
   etapa_infra

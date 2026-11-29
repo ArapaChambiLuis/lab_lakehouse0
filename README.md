@@ -27,11 +27,29 @@ En ~10–12 minutos tienes todo listo, con los resultados impresos en pantalla.
 | `./deploy.sh --hasta infra` | Solo la infraestructura (para hacer los labs a mano) |
 | `./deploy.sh --hasta silver` | **Ponerte al día**: te deja listo para empezar el Lab 3 |
 | `./deploy.sh --email tu@correo.com` | Agrega una alerta de presupuesto de 5 USD |
+| `./deploy.sh --reiniciar --email tu@correo.com` | **Empieza de cero**: borra lo que quedó de intentos anteriores (buckets huérfanos, recursos creados a mano o un stack fallido) y despliega todo de nuevo |
 | `./deploy.sh --region us-west-2` | Otra región (por defecto `us-east-1`) |
 | `./deploy.sh --entorno dev` | Otro entorno: crea `lkh-dev-*` sin tocar `lkh-lab-*` |
 | `./deploy.sh --owner luis --proyecto lkh` | Personaliza los tags y el código de proyecto |
 
 Etapas de `--hasta`: `infra` → `bronze` → `silver` → `gold` → `lab4`. Puedes ejecutar el script las veces que quieras: es idempotente.
+
+### Si quedaron objetos huérfanos de un intento anterior
+
+Si un despliegue anterior quedó a medias (por ejemplo, borraste el stack desde la consola y quedó el bucket `lkh-lab-raw-...`, o CloudFormation falló con `already exists` y el stack quedó en `ROLLBACK_COMPLETE`), no hace falta limpiar a mano:
+
+```bash
+./deploy.sh --reiniciar --email tu@correo.com
+```
+
+En ese orden:
+1. Borra lo que encuentre con los nombres del estándar (`lkh-lab-*`): tablas, base de Bronze, contenido y bucket raw, table bucket, jobs, rol, workgroup y presupuesto.
+2. Borra el stack fallido, si lo hay.
+3. Despliega todo desde cero, con la alerta de presupuesto a tu correo.
+
+Para hacer lo mismo y seguir lab por lab: `./lab.sh 0 --reiniciar --email tu@correo.com`. Si solo quieres borrar, sin volver a desplegar: `./cleanup.sh`.
+
+> `--reiniciar` borra los datos del lab que haya en esa cuenta y región. Úsalo en tu cuenta de pruebas.
 
 ## 👣 Lab por lab (modo workshop)
 
@@ -142,7 +160,8 @@ Con los datos del lab (~2 MB), una ejecución completa cuesta **menos de 1 USD**
 | Falla el DDL de Bronze con `Insufficient Lake Formation permissions` | Tu cuenta tiene Lake Formation con permisos estrictos. Usa una cuenta de laboratorio o hazte administrador del data lake |
 | El job de Glue falla | Revisa en CloudWatch `/aws-glue/jobs/error` o `/aws-glue/jobs/output` |
 | `Malformed request: Stage-create is currently not supported` | S3 Tables no soporta el *staged create*. El `SparkCatalog` de Iceberg implementa `StagingTableCatalog`, así que Spark enruta **todo CTAS** (`writeTo().create()`, `.createOrReplace()`, `CREATE TABLE ... AS SELECT`) por el plan atómico que lo pide. Los jobs usan `CREATE TABLE` con esquema explícito + `append()`, que no pasa por staging. Si te sale, tu copia en `s3://<bucket>/scripts/` está vieja: `./lab.sh 2` la vuelve a subir antes de lanzar el job |
-| `AlreadyExists` en un recurso | Ya hay un despliegue con esos nombres. Usa otro entorno o proyecto: `./deploy.sh --entorno dev` |
+| `AlreadyExists` / `already exists` en un recurso, o un bucket `lkh-lab-raw-...` huérfano | Quedó algo de un intento anterior. Empieza de cero con `./deploy.sh --reiniciar --email tu@correo.com` ([ver arriba](#si-quedaron-objetos-huérfanos-de-un-intento-anterior)). Si quieres conservarlo, usa otro entorno: `./deploy.sh --entorno dev` |
+| El stack quedó en `ROLLBACK_COMPLETE`, `DELETE_FAILED` o `REVIEW_IN_PROGRESS` | CloudFormation ya no puede actualizarlo. `./deploy.sh --reiniciar --email tu@correo.com` lo borra junto con lo que quedó suelto y despliega de nuevo |
 
 ## 💼 Llévalo a tu CV
 

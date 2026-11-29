@@ -215,6 +215,54 @@ codigo 0
 llamo "cloudformation deploy"
 
 # ------------------------------------------------------------------
+escenario "Stack fallido + bucket huerfano: ./deploy.sh explica que hacer"
+sembrar stack_roto
+correr ./deploy.sh
+codigo 1
+dice "quedo en estado ROLLBACK_COMPLETE"
+dice "./deploy.sh --reiniciar"
+no_llamo "cloudformation deploy" "no intenta actualizar un stack roto"
+correr ./lab.sh estado
+dice "Siguiente paso: ./lab.sh 0 --reiniciar"
+correr ./lab.sh 2
+codigo 1
+dice "./lab.sh 0 --reiniciar"
+
+# ------------------------------------------------------------------
+escenario "Stack fallido + bucket huerfano: ./deploy.sh --reiniciar --email lo resuelve"
+sembrar stack_roto
+correr ./deploy.sh --reiniciar --email luis@correo.com
+codigo 0
+llamo "cloudformation delete-stack" "borra el stack fallido"
+llamo "s3api delete-bucket" "borra el bucket huerfano"
+igual "e['stack']['estado']" "CREATE_COMPLETE" "el stack nuevo queda bien"
+igual "e['lab4']" "True" "y llega hasta el Lab 4"
+igual "'lkh-lab-budget-5usd' in e['budgets']" "True" "con la alerta de presupuesto"
+
+# ------------------------------------------------------------------
+escenario "Stack en DELETE_FAILED: ./lab.sh 0 --reiniciar lo resuelve"
+sembrar stack_roto DELETE_FAILED
+correr ./lab.sh 0 --reiniciar --email luis@correo.com
+codigo 0
+igual "e['stack']['estado']" "CREATE_COMPLETE"
+
+# ------------------------------------------------------------------
+escenario "Bucket y table bucket huerfanos sin stack: --reiniciar --email lo resuelve"
+sembrar consola_parcial
+correr ./deploy.sh --reiniciar --email luis@correo.com
+codigo 0
+igual "e['stack']['estado']" "CREATE_COMPLETE"
+igual "e['lab4']" "True"
+
+# ------------------------------------------------------------------
+escenario "Limpieza con stack fallido: deja la cuenta vacia"
+sembrar stack_roto
+correr ./cleanup.sh --si
+codigo 0
+igual "e['stack']" "None" "borra el stack fallido"
+igual "len(e['buckets']) + len(e['tablebuckets'])" "0" "y el bucket huerfano"
+
+# ------------------------------------------------------------------
 escenario "Limpieza con stack: deja la cuenta vacia"
 correr ./deploy.sh
 correr ./cleanup.sh --si

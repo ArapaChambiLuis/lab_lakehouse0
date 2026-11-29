@@ -161,6 +161,10 @@ def main():
             n = nombres("lkh-lab")
             e["buckets"][n["raw"]] = {"objetos": []}
             e["tablebuckets"][n["tb"]] = {"ns": {}}
+        elif modo == "stack_roto":       # intento anterior fallido + bucket huerfano
+            n = nombres("lkh-lab")
+            e["buckets"][n["raw"]] = {"objetos": ["bronze/siniestros/siniestros.csv"]}
+            e["stack"] = {"nombre": "lkh-lab-stack", "base": "lkh-lab", "estado": defectos[0] if defectos else "ROLLBACK_COMPLETE"}
         elif modo == "catalogo":
             e["catalogo"] = True
         guardar(e)
@@ -188,7 +192,12 @@ def main():
             base = f"{params['Proyecto']}-{params['Entorno']}"
             n = nombres(base)
             if e["stack"] is None and (n["raw"] in e["buckets"] or n["tb"] in e["tablebuckets"]):
+                # Como en AWS: el intento deja un stack que ya no se puede actualizar
+                e["stack"] = {"nombre": o["--stack-name"], "base": base, "estado": "ROLLBACK_COMPLETE"}
+                guardar(e)
                 fin(255, error=f"Failed to create the changeset: {n['raw']} already exists")
+            if e["stack"] and e["stack"]["estado"] not in ("CREATE_COMPLETE", "UPDATE_COMPLETE"):
+                fin(255, error=f"Stack is in {e['stack']['estado']} state and can not be updated")
             if e["stack"] is None:
                 crear_infra(e, base, presupuesto=bool(params.get("EmailAlerta")))
                 e["stack"] = {"nombre": o["--stack-name"], "base": base, "estado": "CREATE_COMPLETE"}
@@ -210,6 +219,8 @@ def main():
                        "JobSilver": f"{st['base']}-job-bronze-to-silver",
                        "JobGold": f"{st['base']}-job-silver-to-gold",
                        "JobLab4": f"{st['base']}-job-silver-auditoria", "WorkGroup": n["wg"]}
+            if "StackStatus" in q:
+                fin(0, st["estado"])
             p = re.search(r"ParameterKey=='(\w+)'", q)
             if p:
                 fin(0, st.get("params", {}).get(p.group(1), ""))
