@@ -63,6 +63,59 @@ dice "Origen: CloudFormation"
 dice "Siguiente paso: labs/lab5-gobierno"
 
 # ------------------------------------------------------------------
+# Lo que queda en la cuenta, sin ids de ejecucion: sirve para comparar rutas
+RESUMEN="{k: (sorted(v) if isinstance(v, (dict, list)) else v) for k, v in e.items() if k in ('buckets', 'roles', 'workgroups', 'jobs', 'budgets', 'bases', 'lab4', 'catalogo')} | {'tablas': {n: {ns: sorted(t) for ns, t in tb['ns'].items()} for n, tb in e['tablebuckets'].items()}} | {'objetos': sorted(e['buckets'][b]['objetos']) for b in e['buckets']}"
+escenario "Equivalencia: ./lab.sh 0 a 4 deja lo mismo que ./deploy.sh"
+correr ./deploy.sh --email luis@correo.com
+TODO_EN_UNO=$(estado "$RESUMEN")
+rm -rf "$AWS_SIMULADO_DIR"; mkdir -p "$AWS_SIMULADO_DIR"
+correr ./lab.sh 0 --email luis@correo.com
+for n in 1 2 3 4; do correr ./lab.sh "$n"; done
+LAB_POR_LAB=$(estado "$RESUMEN")
+if [ "$TODO_EN_UNO" = "$LAB_POR_LAB" ]; then
+  ok "mismos recursos, tablas, objetos en S3 y Lab 4 por las dos rutas"
+else
+  SALIDA="deploy:  $TODO_EN_UNO
+lab.sh:  $LAB_POR_LAB"; mal "las dos rutas dejan cosas distintas"
+fi
+
+# ------------------------------------------------------------------
+escenario "La alerta de presupuesto se mantiene al redesplegar sin --email"
+correr ./lab.sh 0 --email luis@correo.com
+correr ./deploy.sh --hasta gold
+codigo 0
+dice "Mantengo la alerta de presupuesto a luis@correo.com"
+igual "'lkh-lab-budget-5usd' in e['budgets']" "True" "el presupuesto sigue despues de ./deploy.sh"
+correr ./lab.sh 0
+igual "'lkh-lab-budget-5usd' in e['budgets']" "True" "y despues de repetir ./lab.sh 0"
+
+# ------------------------------------------------------------------
+escenario "Lab 4 repetido: no se corrige encima de lo corregido"
+for n in 0 1 2 3 4; do correr ./lab.sh "$n"; done
+correr ./lab.sh 4
+codigo 0
+dice "El Lab 4 ya esta hecho"
+dice "./lab.sh 2 && ./lab.sh 4"
+igual "sum(1 for l in open('$AWS_SIMULADO_DIR/llamadas.log') if 'start-job-run' in l and 'silver-auditoria' in l)" "1" "el job de auditoria corrio una sola vez"
+
+# ------------------------------------------------------------------
+escenario "./deploy.sh --hasta infra revisa toda la infraestructura de consola"
+sembrar consola sin_jobs
+correr ./deploy.sh --hasta infra
+codigo 1 "no da por lista una infraestructura de consola a medias"
+dice "Job de Glue lkh-lab-job-bronze-to-silver"
+
+# ------------------------------------------------------------------
+escenario "Lab 2 con los CSV en S3 pero sin las tablas de Bronze en Athena"
+correr ./lab.sh 0
+BUCKET=$(estado "[b for b in e['buckets'] if '-raw-' in b][0]")
+aws s3 cp data/sample/siniestros.csv "s3://$BUCKET/bronze/siniestros/siniestros.csv" >/dev/null 2>&1
+correr ./lab.sh 2
+codigo 1
+dice "Antes necesitas el Lab 1"
+no_llamo "start-job-run .*--job-name lkh-lab-job-bronze-to-silver" "no corre Silver sin Bronze completo"
+
+# ------------------------------------------------------------------
 escenario "Prerequisitos: ./lab.sh 3 sin haber hecho el Lab 2"
 correr ./lab.sh 0; correr ./lab.sh 1
 correr ./lab.sh 3

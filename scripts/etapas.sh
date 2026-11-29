@@ -6,6 +6,14 @@
 # ---------------- Lab 0: infraestructura ----------------
 etapa_infra() {
   paso "Lab 0 · Infraestructura (CloudFormation, ~2-3 min)"
+  # Si el stack ya existe y no pasaste --email, se mantiene el correo de la
+  # alerta: si no, CloudFormation borraria el presupuesto al redesplegar.
+  if [ -z "${EMAIL:-}" ] && existe_stack; then
+    EMAIL=$(aws cloudformation describe-stacks --region "$REGION" --stack-name "$STACK" \
+      --query "Stacks[0].Parameters[?ParameterKey=='EmailAlerta'].ParameterValue" --output text 2>/dev/null || true)
+    [ "$EMAIL" = "None" ] && EMAIL=""
+    [ -n "$EMAIL" ] && verde "   Mantengo la alerta de presupuesto a $EMAIL"
+  fi
   python3 "$RAIZ/data/generator.py" --out "$RAIZ/data/sample" >/dev/null
   aws cloudformation deploy --region "$REGION" \
     --stack-name "$STACK" \

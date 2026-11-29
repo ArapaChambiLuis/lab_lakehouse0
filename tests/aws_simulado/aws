@@ -192,6 +192,13 @@ def main():
             if e["stack"] is None:
                 crear_infra(e, base, presupuesto=bool(params.get("EmailAlerta")))
                 e["stack"] = {"nombre": o["--stack-name"], "base": base, "estado": "CREATE_COMPLETE"}
+            else:
+                # Actualizacion: como en CloudFormation, el presupuesto depende de EmailAlerta
+                if params.get("EmailAlerta") and n["budget"] not in e["budgets"]:
+                    e["budgets"].append(n["budget"])
+                if not params.get("EmailAlerta") and n["budget"] in e["budgets"]:
+                    e["budgets"].remove(n["budget"])
+            e["stack"]["params"] = params
             guardar(e)
             fin(0, f"Successfully created/updated stack - {o['--stack-name']}")
         st = e["stack"]
@@ -203,6 +210,9 @@ def main():
                        "JobSilver": f"{st['base']}-job-bronze-to-silver",
                        "JobGold": f"{st['base']}-job-silver-to-gold",
                        "JobLab4": f"{st['base']}-job-silver-auditoria", "WorkGroup": n["wg"]}
+            p = re.search(r"ParameterKey=='(\w+)'", q)
+            if p:
+                fin(0, st.get("params", {}).get(p.group(1), ""))
             m = re.search(r"OutputKey=='(\w+)'", q)
             fin(0, salidas[m.group(1)] if m else json.dumps({"Stacks": [{"StackName": st["nombre"]}]}))
         if op == "delete-stack":
